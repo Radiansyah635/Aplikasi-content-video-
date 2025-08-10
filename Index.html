@@ -1,0 +1,1523 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Advanced TTS Slideshow Creator</title>
+  <style>
+    :root {
+      --accent: #3b82f6;
+      --bg: #f7fafc;
+      --text: #111;
+      --panel-bg: white;
+      --border: #e5e7eb;
+      --danger: #ef4444;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #1a1a1a;
+        --text: #f0f0f0;
+        --panel-bg: #2d2d2d;
+        --border: #444;
+        --accent: #60a5fa;
+      }
+    }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, "Noto Sans", Arial;
+      margin: 0;
+      padding: 16px;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    h1, h2, h3 {
+      margin-top: 0;
+    }
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+    .panel {
+      background: var(--panel-bg);
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+      border: 1px solid var(--border);
+    }
+    .row {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .col {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    input[type=file] {
+      display: block;
+    }
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: 8px;
+      padding: 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .dropzone.active {
+      border-color: var(--accent);
+      background: rgba(59, 130, 246, 0.05);
+    }
+    .clips {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .clip {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--panel-bg);
+      transition: all 0.2s;
+    }
+    .clip.dragging {
+      opacity: 0.5;
+      background: rgba(59, 130, 246, 0.1);
+    }
+    .thumb {
+      width: 100px;
+      height: 75px;
+      object-fit: cover;
+      border-radius: 6px;
+      background: #eee;
+    }
+    .meta {
+      flex: 1;
+      min-width: 0;
+    }
+    textarea {
+      width: 100%;
+      height: 60px;
+      padding: 8px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      background: var(--panel-bg);
+      color: var(--text);
+    }
+    button {
+      background: var(--accent);
+      color: white;
+      border: 0;
+      padding: 8px 16px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 500;
+      transition: all 0.2s;
+    }
+    button:hover {
+      opacity: 0.9;
+    }
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    button.danger {
+      background: var(--danger);
+    }
+    .controls {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .small {
+      font-size: 13px;
+      padding: 6px 10px;
+    }
+    #previewCanvas {
+      width: 100%;
+      height: 360px;
+      background: #000;
+      border-radius: 8px;
+      display: block;
+    }
+    .preview-container {
+      position: relative;
+    }
+    .preview-controls {
+      position: absolute;
+      bottom: 16px;
+      left: 0;
+      right: 0;
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+    .preview-container:hover .preview-controls {
+      opacity: 1;
+    }
+    .sfx-list {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .sfx-item {
+      border: 1px solid var(--border);
+      padding: 8px;
+      border-radius: 6px;
+      background: var(--panel-bg);
+      font-size: 13px;
+    }
+    .switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+    }
+    .hint {
+      font-size: 13px;
+      color: #6b7280;
+    }
+    .timeline {
+      height: 8px;
+      background: var(--border);
+      border-radius: 4px;
+      margin: 8px 0;
+      overflow: hidden;
+    }
+    .timeline-progress {
+      height: 100%;
+      background: var(--accent);
+      width: 0%;
+      transition: width 0.1s linear;
+    }
+    .progress-container {
+      display: none;
+      margin-top: 12px;
+    }
+    .progress-bar {
+      width: 100%;
+      height: 8px;
+      background: var(--border);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      background: var(--accent);
+      width: 0%;
+    }
+    .progress-text {
+      font-size: 13px;
+      text-align: center;
+      margin-top: 4px;
+    }
+    .tooltip {
+      position: relative;
+    }
+    .tooltip-text {
+      visibility: hidden;
+      width: 200px;
+      background: #333;
+      color: #fff;
+      text-align: center;
+      border-radius: 6px;
+      padding: 5px;
+      position: absolute;
+      z-index: 1;
+      bottom: 125%;
+      left: 50%;
+      transform: translateX(-50%);
+      opacity: 0;
+      transition: opacity 0.3s;
+      font-size: 13px;
+    }
+    .tooltip:hover .tooltip-text {
+      visibility: visible;
+      opacity: 1;
+    }
+    @media (max-width: 768px) {
+      .clip {
+        flex-direction: column;
+      }
+      .thumb {
+        width: 100%;
+        height: auto;
+        max-height: 150px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Advanced TTS Slideshow Creator</h1>
+    
+    <div class="panel">
+      <div class="row">
+        <div class="col" style="flex: 1;">
+          <label class="hint">Upload gambar (drag & drop atau klik):</label>
+          <div id="dropzone" class="dropzone">
+            <div>Seret gambar ke sini atau klik untuk memilih</div>
+            <div class="hint">Format: JPG, PNG, GIF (maks 10MB per file)</div>
+          </div>
+          <input id="inputImages" type="file" accept="image/*" multiple style="display: none;" />
+        </div>
+        
+        <div class="col">
+          <label class="hint">Bahasa TTS:</label>
+          <select id="langSelect">
+            <option value="id-ID">Bahasa Indonesia</option>
+            <option value="ja-JP">日本語 (Jepang)</option>
+            <option value="en-US">English (US)</option>
+          </select>
+          
+          <label class="hint">Suara:</label>
+          <select id="voiceSelect"></select>
+          
+          <label class="hint">Kecepatan: <span id="rateLabel">1</span></label>
+          <input id="rate" type="range" min="0.5" max="2" step="0.1" value="1" />
+        </div>
+      </div>
+      
+      <div class="controls" style="margin-top: 12px;">
+        <button id="addBlank">+ Tambah Klip Kosong</button>
+        <button id="previewBtn">▶ Preview</button>
+        <button id="stopBtn" class="danger" disabled>■ Stop</button>
+        <button id="exportBtn">💾 Export WebM</button>
+      </div>
+    </div>
+    
+    <div class="panel">
+      <h3>Daftar Klip</h3>
+      <div class="timeline">
+        <div id="timelineProgress" class="timeline-progress"></div>
+      </div>
+      <div class="clips" id="clips"></div>
+    </div>
+    
+    <div class="panel">
+      <h3>Preview</h3>
+      <div class="preview-container">
+        <canvas id="previewCanvas" width="1280" height="720"></canvas>
+        <div class="preview-controls">
+          <button id="prevBtn" class="small">⏮ Prev</button>
+          <button id="playPauseBtn" class="small">⏸ Pause</button>
+          <button id="nextBtn" class="small">⏭ Next</button>
+        </div>
+      </div>
+      
+      <div class="progress-container" id="exportProgress">
+        <div class="progress-bar">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+        <div class="progress-text" id="progressText">Mempersiapkan ekspor...</div>
+      </div>
+    </div>
+    
+    <div class="panel">
+      <h3>Efek Suara & Pengaturan</h3>
+      <div class="row">
+        <div class="col" style="flex: 1;">
+          <label class="hint">Efek suara bawaan:</label>
+          <div class="sfx-list" id="sfxContainer"></div>
+          
+          <label class="hint" style="margin-top: 12px;">Upload efek suara custom (opsional):</label>
+          <input id="inputSfx" type="file" accept="audio/*" multiple />
+        </div>
+        
+        <div class="col">
+          <label class="hint">Pengaturan volume:</label>
+          <div class="row">
+            <span style="width: 80px;">Narasi:</span>
+            <input type="range" id="ttsVolume" min="0" max="1" step="0.1" value="1" />
+          </div>
+          <div class="row">
+            <span style="width: 80px;">Efek suara:</span>
+            <input type="range" id="sfxVolume" min="0" max="1" step="0.1" value="0.7" />
+          </div>
+          
+          <label class="switch" style="margin-top: 12px;">
+            <input type="checkbox" id="darkModeToggle" />
+            <span>Dark mode</span>
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    class SlideshowApp {
+      constructor() {
+        this.clips = [];
+        this.sfxFiles = [];
+        this.currentClipIndex = 0;
+        this.isPlaying = false;
+        this.isExporting = false;
+        this.audioContext = null;
+        this.mediaRecorder = null;
+        this.builtInSfx = [
+          { name: "Petir ⚡", url: this.generateSound('thunder', 1.5, 'noise') },
+          { name: "Ledakan 💥", url: this.generateSound('explosion', 0.8, 'explosion') },
+          { name: "Tepuk tangan 👏", url: this.generateSound('applause', 3, 'applause') },
+          { name: "Transisi ✨", url: this.generateSound('transition', 1, 'sweep') },
+          { name: "Notifikasi 🔔", url: this.generateSound('notification', 0.5, 'bell') }
+        ];
+        
+        this.initElements();
+        this.initEventListeners();
+        this.populateVoices();
+        this.loadBuiltInSfx();
+        this.checkDarkModePreference();
+      }
+      
+      initElements() {
+        // Main elements
+        this.dropzone = document.getElementById('dropzone');
+        this.inputImages = document.getElementById('inputImages');
+        this.inputSfx = document.getElementById('inputSfx');
+        this.clipsEl = document.getElementById('clips');
+        this.langSelect = document.getElementById('langSelect');
+        this.voiceSelect = document.getElementById('voiceSelect');
+        this.rate = document.getElementById('rate');
+        this.rateLabel = document.getElementById('rateLabel');
+        this.previewBtn = document.getElementById('previewBtn');
+        this.stopBtn = document.getElementById('stopBtn');
+        this.exportBtn = document.getElementById('exportBtn');
+        this.addBlankBtn = document.getElementById('addBlank');
+        this.canvas = document.getElementById('previewCanvas');
+        this.ctx = this.canvas.getContext('2d');
+        this.timelineProgress = document.getElementById('timelineProgress');
+        this.sfxContainer = document.getElementById('sfxContainer');
+        this.ttsVolume = document.getElementById('ttsVolume');
+        this.sfxVolume = document.getElementById('sfxVolume');
+        this.darkModeToggle = document.getElementById('darkModeToggle');
+        this.prevBtn = document.getElementById('prevBtn');
+        this.playPauseBtn = document.getElementById('playPauseBtn');
+        this.nextBtn = document.getElementById('nextBtn');
+        this.exportProgress = document.getElementById('exportProgress');
+        this.progressFill = document.getElementById('progressFill');
+        this.progressText = document.getElementById('progressText');
+      }
+      
+      initEventListeners() {
+        // Drag and drop
+        this.dropzone.addEventListener('click', () => this.inputImages.click());
+        this.dropzone.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          this.dropzone.classList.add('active');
+        });
+        this.dropzone.addEventListener('dragleave', () => {
+          this.dropzone.classList.remove('active');
+        });
+        this.dropzone.addEventListener('drop', async (e) => {
+          e.preventDefault();
+          this.dropzone.classList.remove('active');
+          if (e.dataTransfer.files.length > 0) {
+            await this.handleImageFiles(e.dataTransfer.files);
+          }
+        });
+        
+        // File inputs
+        this.inputImages.addEventListener('change', async (e) => {
+          if (e.target.files.length > 0) {
+            await this.handleImageFiles(e.target.files);
+          }
+        });
+        
+        this.inputSfx.addEventListener('change', async (e) => {
+          if (e.target.files.length > 0) {
+            await this.handleSfxFiles(e.target.files);
+          }
+        });
+        
+        // Controls
+        this.rate.addEventListener('input', () => {
+          this.rateLabel.textContent = this.rate.value;
+        });
+        
+        this.langSelect.addEventListener('change', () => {
+          this.populateVoices();
+          this.renderClips();
+        });
+        
+        this.previewBtn.addEventListener('click', () => {
+          this.startPreview();
+        });
+        
+        this.stopBtn.addEventListener('click', () => {
+          this.stopPreview();
+        });
+        
+        this.exportBtn.addEventListener('click', () => {
+          if (confirm('Export akan memproses semua klip dan menghasilkan file WebM. Lanjutkan?')) {
+            this.exportRecording();
+          }
+        });
+        
+        this.addBlankBtn.addEventListener('click', () => {
+          this.addBlankClip();
+        });
+        
+        this.prevBtn.addEventListener('click', () => {
+          if (this.currentClipIndex > 0) {
+            this.currentClipIndex--;
+            this.showCurrentClip();
+          }
+        });
+        
+        this.playPauseBtn.addEventListener('click', () => {
+          if (this.isPlaying) {
+            this.pausePreview();
+          } else {
+            this.resumePreview();
+          }
+        });
+        
+        this.nextBtn.addEventListener('click', () => {
+          if (this.currentClipIndex < this.clips.length - 1) {
+            this.currentClipIndex++;
+            this.showCurrentClip();
+          }
+        });
+        
+        this.darkModeToggle.addEventListener('change', () => {
+          document.documentElement.style.setProperty(
+            '--bg', 
+            this.darkModeToggle.checked ? '#1a1a1a' : '#f7fafc'
+          );
+          document.documentElement.style.setProperty(
+            '--text', 
+            this.darkModeToggle.checked ? '#f0f0f0' : '#111'
+          );
+          document.documentElement.style.setProperty(
+            '--panel-bg', 
+            this.darkModeToggle.checked ? '#2d2d2d' : 'white'
+          );
+          document.documentElement.style.setProperty(
+            '--border', 
+            this.darkModeToggle.checked ? '#444' : '#e5e7eb'
+          );
+          document.documentElement.style.setProperty(
+            '--accent', 
+            this.darkModeToggle.checked ? '#60a5fa' : '#3b82f6'
+          );
+          
+          // Save preference
+          localStorage.setItem('darkMode', this.darkModeToggle.checked ? 'true' : 'false');
+        });
+        
+        // Voice synthesis events
+        window.speechSynthesis.onvoiceschanged = () => {
+          this.populateVoices();
+        };
+      }
+      
+      checkDarkModePreference() {
+        const darkMode = localStorage.getItem('darkMode') === 'true' || 
+                        (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        this.darkModeToggle.checked = darkMode;
+        if (darkMode) {
+          this.darkModeToggle.dispatchEvent(new Event('change'));
+        }
+      }
+      
+      async handleImageFiles(files) {
+        const imageFiles = Array.from(files).filter(file => file.type.startsWith('image/'));
+        
+        if (imageFiles.length === 0) {
+          alert('Tidak ada file gambar yang valid.');
+          return;
+        }
+        
+        if (imageFiles.length > 20) {
+          alert('Maksimal 20 gambar sekaligus.');
+          return;
+        }
+        
+        for (const file of imageFiles) {
+          if (file.size > 10 * 1024 * 1024) {
+            alert(`File ${file.name} terlalu besar (maks 10MB)`);
+            continue;
+          }
+          
+          try {
+            const url = await this.readFileAsDataURL(file);
+            this.clips.push({
+              imgName: file.name,
+              imgUrl: url,
+              text: '',
+              duration: 5,
+              auto: true,
+              sfx: []
+            });
+          } catch (error) {
+            console.error('Error loading image:', error);
+            alert(`Gagal memuat gambar ${file.name}`);
+          }
+        }
+        
+        this.renderClips();
+      }
+      
+      async handleSfxFiles(files) {
+        const audioFiles = Array.from(files).filter(file => file.type.startsWith('audio/'));
+        
+        if (audioFiles.length === 0) {
+          alert('Tidak ada file audio yang valid.');
+          return;
+        }
+        
+        for (const file of audioFiles) {
+          try {
+            const url = await this.readFileAsDataURL(file);
+            const blobUrl = this.fileToBlobUrl(url);
+            this.sfxFiles.push({
+              name: file.name,
+              url: blobUrl,
+              file: file
+            });
+          } catch (error) {
+            console.error('Error loading SFX:', error);
+            alert(`Gagal memuat efek suara ${file.name}`);
+          }
+        }
+        
+        this.refreshSfxUI();
+      }
+      
+      loadBuiltInSfx() {
+        this.builtInSfx.forEach(sfx => {
+          this.sfxFiles.push({
+            name: sfx.name,
+            url: sfx.url,
+            builtIn: true
+          });
+        });
+        this.refreshSfxUI();
+      }
+      
+      generateSound(type, duration, style) {
+        try {
+          const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          const gainNode = audioCtx.createGain();
+          const oscillator = audioCtx.createOscillator();
+          
+          let blobUrl = '';
+          
+          if (style === 'noise') {
+            // Thunder-like noise
+            const bufferSize = 2 * audioCtx.sampleRate;
+            const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+            const output = noiseBuffer.getChannelData(0);
+            
+            for (let i = 0; i < bufferSize; i++) {
+              output[i] = Math.random() * 2 - 1;
+            }
+            
+            const noise = audioCtx.createBufferSource();
+            noise.buffer = noiseBuffer;
+            noise.connect(gainNode);
+            
+            gainNode.gain.setValueAtTime(0.1, 0);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, duration);
+            
+            noise.start(0);
+            noise.stop(duration);
+          } 
+          else if (style === 'explosion') {
+            // Explosion sound
+            oscillator.type = 'sine';
+            oscillator.frequency.setValueAtTime(200, 0);
+            oscillator.frequency.exponentialRampToValueAtTime(20, duration);
+            
+            gainNode.gain.setValueAtTime(1, 0);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, duration);
+            
+            oscillator.connect(gainNode);
+            oscillator.start(0);
+            oscillator.stop(duration);
+          }
+          else if (style === 'applause') {
+            // Simple applause (multiple short noises)
+            const bufferSize = 2 * audioCtx.sampleRate;
+            const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+            const output = noiseBuffer.getChannelData(0);
+            
+            for (let i = 0; i < bufferSize; i++) {
+              if (i % 100 < 50) {
+                output[i] = Math.random() * 0.5 - 0.25;
+              } else {
+                output[i] = 0;
+              }
+            }
+            
+            const noise = audioCtx.createBufferSource();
+            noise.buffer = noiseBuffer;
+            noise.connect(gainNode);
+            
+            gainNode.gain.setValueAtTime(0.5, 0);
+            gainNode.gain.exponentialRampToValueAtTime(0.1, duration);
+            
+            noise.start(0);
+            noise.stop(duration);
+          }
+          else if (style === 'sweep') {
+            // Transition sweep
+            oscillator.type = 'sine';
+            oscillator.frequency.setValueAtTime(1000, 0);
+            oscillator.frequency.exponentialRampToValueAtTime(100, duration);
+            
+            gainNode.gain.setValueAtTime(0.3, 0);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, duration);
+            
+            oscillator.connect(gainNode);
+            oscillator.start(0);
+            oscillator.stop(duration);
+          }
+          else if (style === 'bell') {
+            // Notification bell
+            oscillator.type = 'triangle';
+            oscillator.frequency.setValueAtTime(880, 0);
+            oscillator.frequency.setValueAtTime(1760, duration * 0.2);
+            oscillator.frequency.setValueAtTime(880, duration * 0.4);
+            
+            gainNode.gain.setValueAtTime(0.5, 0);
+            gainNode.gain.setValueAtTime(0.5, duration * 0.4);
+            gainNode.gain.exponentialRampToValueAtTime(0.001, duration);
+            
+            oscillator.connect(gainNode);
+            oscillator.start(0);
+            oscillator.stop(duration);
+          }
+          
+          const dest = audioCtx.createMediaStreamDestination();
+          gainNode.connect(dest);
+          
+          const mediaRecorder = new MediaRecorder(dest.stream);
+          const chunks = [];
+          
+          mediaRecorder.ondataavailable = (e) => chunks.push(e.data);
+          mediaRecorder.start();
+          
+          setTimeout(() => {
+            mediaRecorder.stop();
+          }, duration * 1000 + 100);
+          
+          return new Promise((resolve) => {
+            mediaRecorder.onstop = () => {
+              const blob = new Blob(chunks, { type: 'audio/webm' });
+              blobUrl = URL.createObjectURL(blob);
+              audioCtx.close();
+              resolve(blobUrl);
+            };
+          });
+        } catch (e) {
+          console.error('Error generating sound:', e);
+          return '';
+        }
+      }
+      
+      populateVoices() {
+        const voices = window.speechSynthesis.getVoices();
+        this.voiceSelect.innerHTML = '';
+        
+        const lang = this.langSelect.value;
+        const langPrefix = lang.split('-')[0];
+        
+        // Filter voices by language
+        const filteredVoices = voices.filter(v => 
+          v.lang && v.lang.startsWith(langPrefix)
+          .sort((a, b) => a.name.localeCompare(b.name));
+        
+        if (filteredVoices.length > 0) {
+          filteredVoices.forEach(v => {
+            const opt = document.createElement('option');
+            opt.value = v.name;
+            opt.textContent = `${v.name} (${v.lang})`;
+            this.voiceSelect.appendChild(opt);
+          });
+        } else {
+          // Fallback: show all voices
+          voices.forEach(v => {
+            const opt = document.createElement('option');
+            opt.value = v.name;
+            opt.textContent = `${v.name} (${v.lang})`;
+            this.voiceSelect.appendChild(opt);
+          });
+        }
+      }
+      
+      makeClipElement(idx, clip) {
+        const el = document.createElement('div');
+        el.className = 'clip';
+        el.draggable = true;
+        el.dataset.index = idx;
+        
+        const thumb = document.createElement('img');
+        thumb.className = 'thumb';
+        thumb.src = clip.imgUrl;
+        thumb.alt = `Thumbnail ${idx + 1}`;
+        
+        const meta = document.createElement('div');
+        meta.className = 'meta';
+        meta.innerHTML = `
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <strong>Klip #${idx + 1}</strong>
+            <div style="flex:1;"></div>
+            <button class="small" data-action="play">▶ Play</button>
+            <button class="small" data-action="up">▲</button>
+            <button class="small" data-action="down">▼</button>
+            <button class="small danger" data-action="remove">✕ Hapus</button>
+          </div>
+          <div style="margin-top:8px;">
+            <textarea placeholder="Tulis narasi untuk klip ini..." spellcheck="false">${clip.text || ''}</textarea>
+          </div>
+          <div style="display:flex;gap:12px;margin-top:8px;align-items:center;flex-wrap:wrap;">
+            <div>
+              <label class="hint">Durasi (detik):</label>
+              <input type="number" min="1" value="${clip.duration || 5}" style="width:60px;" />
+            </div>
+            <label class="switch">
+              <input type="checkbox" ${clip.auto ? 'checked' : ''} />
+              <span class="hint">Auto (ikuti durasi TTS)</span>
+            </label>
+          </div>
+          <div style="margin-top:8px;">
+            <label class="hint">Efek suara:</label>
+            <div class="sfx-picker"></div>
+          </div>
+        `;
+        
+        el.appendChild(thumb);
+        el.appendChild(meta);
+        
+        // Event listeners for buttons
+        meta.querySelector('button[data-action="up"]').addEventListener('click', () => {
+          if (idx > 0) {
+            this.swapClips(idx, idx - 1);
+            this.renderClips();
+          }
+        });
+        
+        meta.querySelector('button[data-action="down"]').addEventListener('click', () => {
+          if (idx < this.clips.length - 1) {
+            this.swapClips(idx, idx + 1);
+            this.renderClips();
+          }
+        });
+        
+        meta.querySelector('button[data-action="remove"]').addEventListener('click', () => {
+          this.clips.splice(idx, 1);
+          this.renderClips();
+        });
+        
+        meta.querySelector('button[data-action="play"]').addEventListener('click', () => {
+          this.playSingleClip(clip);
+        });
+        
+        // Textarea input
+        const ta = meta.querySelector('textarea');
+        ta.addEventListener('input', () => {
+          this.clips[idx].text = ta.value;
+        });
+        
+        // Duration input
+        const durIn = meta.querySelector('input[type="number"]');
+        durIn.addEventListener('input', () => {
+          this.clips[idx].duration = parseFloat(durIn.value) || 3;
+        });
+        
+        // Auto checkbox
+        const autoCB = meta.querySelector('input[type="checkbox"]');
+        autoCB.addEventListener('change', () => {
+          this.clips[idx].auto = autoCB.checked;
+        });
+        
+        // SFX picker
+        const picker = meta.querySelector('.sfx-picker');
+        this.populateSfxPicker(picker, idx, clip);
+        
+        // Drag events
+        el.addEventListener('dragstart', (e) => {
+          e.dataTransfer.setData('text/plain', idx);
+          el.classList.add('dragging');
+        });
+        
+        el.addEventListener('dragend', () => {
+          el.classList.remove('dragging');
+        });
+        
+        el.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          const rect = el.getBoundingClientRect();
+          const midY = rect.top + rect.height / 2;
+          
+          if (e.clientY < midY) {
+            el.style.borderTop = '2px solid var(--accent)';
+            el.style.borderBottom = 'none';
+          } else {
+            el.style.borderBottom = '2px solid var(--accent)';
+            el.style.borderTop = 'none';
+          }
+        });
+        
+        el.addEventListener('dragleave', () => {
+          el.style.borderTop = 'none';
+          el.style.borderBottom = 'none';
+        });
+        
+        el.addEventListener('drop', (e) => {
+          e.preventDefault();
+          el.style.borderTop = 'none';
+          el.style.borderBottom = 'none';
+          
+          const fromIdx = Number(e.dataTransfer.getData('text/plain'));
+          if (!isNaN(fromIdx)) {
+            const rect = el.getBoundingClientRect();
+            const midY = rect.top + rect.height / 2;
+            const toIdx = e.clientY < midY ? idx : idx + 1;
+            
+            if (fromIdx !== toIdx && fromIdx !== toIdx - 1) {
+              const item = this.clips.splice(fromIdx, 1)[0];
+              this.clips.splice(toIdx > fromIdx ? toIdx - 1 : toIdx, 0, item);
+              this.renderClips();
+            }
+          }
+        });
+        
+        return el;
+      }
+      
+      populateSfxPicker(picker, clipIdx, clip) {
+        picker.innerHTML = '';
+        
+        if (this.sfxFiles.length === 0) {
+          picker.innerHTML = '<div class="hint">(Upload efek suara di atas)</div>';
+          return;
+        }
+        
+        this.sfxFiles.forEach((sfx, sfxIdx) => {
+          const sfxId = `sfx-${clipIdx}-${sfxIdx}`;
+          const sfxEl = document.createElement('div');
+          sfxEl.className = 'sfx-item';
+          sfxEl.innerHTML = `
+            <label>
+              <input type="checkbox" id="${sfxId}" ${clip.sfx && clip.sfx.includes(sfxIdx) ? 'checked' : ''} />
+              ${sfx.name}
+            </label>
+            <button class="small" data-play="${sfxIdx}">▶</button>
+          `;
+          
+          // Checkbox event
+          sfxEl.querySelector('input').addEventListener('change', (e) => {
+            this.clips[clipIdx].sfx = this.clips[clipIdx].sfx || [];
+            
+            if (e.target.checked) {
+              if (!this.clips[clipIdx].sfx.includes(sfxIdx)) {
+                this.clips[clipIdx].sfx.push(sfxIdx);
+              }
+            } else {
+              this.clips[clipIdx].sfx = this.clips[clipIdx].sfx.filter(x => x !== sfxIdx);
+            }
+          });
+          
+          // Play button event
+          sfxEl.querySelector('button').addEventListener('click', () => {
+            this.playAudioUrl(sfx.url);
+          });
+          
+          picker.appendChild(sfxEl);
+        });
+      }
+      
+      swapClips(a, b) {
+        const temp = this.clips[a];
+        this.clips[a] = this.clips[b];
+        this.clips[b] = temp;
+      }
+      
+      renderClips() {
+        this.clipsEl.innerHTML = '';
+        
+        if (this.clips.length === 0) {
+          this.clipsEl.innerHTML = '<div class="hint">(Belum ada klip. Upload gambar atau tambah klip kosong)</div>';
+          return;
+        }
+        
+        this.clips.forEach((clip, idx) => {
+          this.clipsEl.appendChild(this.makeClipElement(idx, clip));
+        });
+        
+        this.updateTimeline();
+      }
+      
+      updateTimeline() {
+        if (this.clips.length === 0) {
+          this.timelineProgress.style.width = '0%';
+          return;
+        }
+        
+        const totalDuration = this.clips.reduce((sum, clip) => {
+          return sum + (clip.auto ? 3 : (parseFloat(clip.duration) || 3)); // Default 3s if not set
+        }, 0);
+        
+        const currentDuration = this.clips.slice(0, this.currentClipIndex + 1).reduce((sum, clip) => {
+          return sum + (clip.auto ? 3 : (parseFloat(clip.duration) || 3));
+        }, 0);
+        
+        const progressPercent = (currentDuration / totalDuration) * 100;
+        this.timelineProgress.style.width = `${progressPercent}%`;
+      }
+      
+      refreshSfxUI() {
+        this.sfxContainer.innerHTML = '';
+        
+        if (this.sfxFiles.length === 0) {
+          this.sfxContainer.innerHTML = '<div class="hint">(Belum ada efek suara. Upload file audio atau gunakan yang bawaan)</div>';
+          return;
+        }
+        
+        this.sfxFiles.forEach((sfx, idx) => {
+          const sfxEl = document.createElement('div');
+          sfxEl.className = 'sfx-item';
+          sfxEl.innerHTML = `
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span>${sfx.name}</span>
+              <button class="small" data-play="${idx}">▶</button>
+            </div>
+          `;
+          
+          sfxEl.querySelector('button').addEventListener('click', () => {
+            this.playAudioUrl(sfx.url);
+          });
+          
+          this.sfxContainer.appendChild(sfxEl);
+        });
+      }
+      
+      addBlankClip() {
+        this.clips.push({
+          imgName: 'blank',
+          imgUrl: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"><rect width="100%" height="100%" fill="%23000"/></svg>',
+          text: '',
+          duration: 4,
+          auto: false,
+          sfx: []
+        });
+        this.renderClips();
+      }
+      
+      async startPreview() {
+        if (this.clips.length === 0) {
+          alert('Belum ada klip untuk dipreview.');
+          return;
+        }
+        
+        if (this.isPlaying) {
+          return;
+        }
+        
+        this.isPlaying = true;
+        this.currentClipIndex = 0;
+        this.previewBtn.disabled = true;
+        this.stopBtn.disabled = false;
+        this.exportBtn.disabled = true;
+        
+        // Initialize audio context if not already
+        if (!this.audioContext) {
+          this.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        
+        // Play all clips sequentially
+        while (this.currentClipIndex < this.clips.length && this.isPlaying) {
+          await this.showCurrentClip();
+          await this.playCurrentClip();
+          
+          if (this.isPlaying) {
+            this.currentClipIndex++;
+            this.updateTimeline();
+            
+            // Auto-scroll to current clip
+            const clipEl = this.clipsEl.children[this.currentClipIndex];
+            if (clipEl) {
+              clipEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+          }
+        }
+        
+        this.stopPreview();
+      }
+      
+      pausePreview() {
+        this.isPlaying = false;
+        window.speechSynthesis.cancel();
+        
+        if (this.audioContext) {
+          this.audioContext.suspend();
+        }
+        
+        this.playPauseBtn.textContent = '▶ Resume';
+      }
+      
+      resumePreview() {
+        this.isPlaying = true;
+        
+        if (this.audioContext) {
+          this.audioContext.resume();
+        }
+        
+        this.playPauseBtn.textContent = '⏸ Pause';
+        this.startPreviewFromCurrent();
+      }
+      
+      startPreviewFromCurrent() {
+        if (this.currentClipIndex >= this.clips.length) {
+          this.currentClipIndex = 0;
+        }
+        
+        this.previewBtn.disabled = true;
+        this.stopBtn.disabled = false;
+        this.exportBtn.disabled = true;
+        
+        const playNext = async () => {
+          if (this.currentClipIndex < this.clips.length && this.isPlaying) {
+            await this.showCurrentClip();
+            await this.playCurrentClip();
+            
+            if (this.isPlaying) {
+              this.currentClipIndex++;
+              this.updateTimeline();
+              
+              // Auto-scroll to current clip
+              const clipEl = this.clipsEl.children[this.currentClipIndex];
+              if (clipEl) {
+                clipEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+              }
+              
+              playNext();
+            }
+          } else {
+            this.stopPreview();
+          }
+        };
+        
+        playNext();
+      }
+      
+      stopPreview() {
+        this.isPlaying = false;
+        window.speechSynthesis.cancel();
+        
+        if (this.audioContext) {
+          this.audioContext.close();
+          this.audioContext = null;
+        }
+        
+        this.previewBtn.disabled = false;
+        this.stopBtn.disabled = true;
+        this.exportBtn.disabled = false;
+        this.playPauseBtn.textContent = '⏸ Pause';
+      }
+      
+      async showCurrentClip() {
+        if (this.currentClipIndex >= this.clips.length) {
+          return;
+        }
+        
+        const clip = this.clips[this.currentClipIndex];
+        await this.showImage(clip.imgUrl);
+      }
+      
+      async playCurrentClip() {
+        if (this.currentClipIndex >= this.clips.length || !this.isPlaying) {
+          return;
+        }
+        
+        const clip = this.clips[this.currentClipIndex];
+        await this.playClip(clip);
+      }
+      
+      async playSingleClip(clip) {
+        const wasPlaying = this.isPlaying;
+        if (wasPlaying) {
+          this.pausePreview();
+        }
+        
+        await this.showImage(clip.imgUrl);
+        await this.playClip(clip);
+        
+        if (wasPlaying) {
+          this.resumePreview();
+        }
+      }
+      
+      async showImage(imgUrl) {
+        return new Promise((resolve) => {
+          const img = new Image();
+          img.onload = () => {
+            // Clear canvas
+            this.ctx.fillStyle = 'black';
+            this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+            
+            // Calculate aspect ratio
+            const canvasAspect = this.canvas.width / this.canvas.height;
+            const imgAspect = img.width / img.height;
+            
+            let drawWidth, drawHeight, x, y;
+            
+            if (imgAspect > canvasAspect) {
+              // Image is wider than canvas (relative to height)
+              drawHeight = this.canvas.height;
+              drawWidth = img.width * (drawHeight / img.height);
+              x = (this.canvas.width - drawWidth) / 2;
+              y = 0;
+            } else {
+              // Image is taller than canvas (relative to width)
+              drawWidth = this.canvas.width;
+              drawHeight = img.height * (drawWidth / img.width);
+              x = 0;
+              y = (this.canvas.height - drawHeight) / 2;
+            }
+            
+            // Draw image with fade-in effect
+            this.ctx.globalAlpha = 0;
+            this.ctx.drawImage(img, x, y, drawWidth, drawHeight);
+            
+            let opacity = 0;
+            const fadeIn = () => {
+              opacity += 0.05;
+              this.ctx.globalAlpha = opacity;
+              this.ctx.fillStyle = 'black';
+              this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+              this.ctx.drawImage(img, x, y, drawWidth, drawHeight);
+              
+              if (opacity < 1) {
+                requestAnimationFrame(fadeIn);
+              } else {
+                resolve();
+              }
+            };
+            
+            fadeIn();
+          };
+          img.src = imgUrl;
+        });
+      }
+      
+      async playClip(clip) {
+        if (!this.isPlaying) {
+          return;
+        }
+        
+        return new Promise((resolve) => {
+          // Prepare audio context if not exists
+          if (!this.audioContext) {
+            this.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+          }
+          
+          // Play SFX
+          const sfxPlayers = (clip.sfx || []).map(sfxIdx => {
+            const sfx = this.sfxFiles[sfxIdx];
+            if (!sfx) return null;
+            
+            const audio = new Audio(sfx.url);
+            audio.volume = parseFloat(this.sfxVolume.value) || 0.7;
+            return audio;
+          }).filter(Boolean);
+          
+          // Play TTS
+          let ttsDuration = 0;
+          let ttsFinished = false;
+          
+          if (clip.text && clip.text.trim() !== '') {
+            const utter = new SpeechSynthesisUtterance(clip.text);
+            utter.lang = this.langSelect.value;
+            utter.rate = parseFloat(this.rate.value) || 1;
+            
+            // Select voice
+            const vName = this.voiceSelect.value;
+            const voices = window.speechSynthesis.getVoices();
+            const found = voices.find(v => v.name === vName);
+            if (found) {
+              utter.voice = found;
+            }
+            
+            // Calculate approximate duration (words per second)
+            const wordCount = clip.text.split(/\s+/).filter(Boolean).length;
+            ttsDuration = Math.max(1, wordCount / 2.5); // 2.5 words per second
+            
+            utter.onend = () => {
+              ttsFinished = true;
+            };
+            
+            utter.onerror = () => {
+              ttsFinished = true;
+            };
+            
+            window.speechSynthesis.speak(utter);
+          } else {
+            ttsFinished = true;
+          }
+          
+          // Play all SFX
+          sfxPlayers.forEach(audio => {
+            audio.play().catch(e => console.warn('SFX play failed:', e));
+          });
+          
+          // Determine how long to wait
+          let waitTime;
+          
+          if (clip.auto) {
+            // Use TTS duration if available, otherwise default
+            waitTime = ttsDuration > 0 ? ttsDuration * 1000 : 3000;
+          } else {
+            // Use manual duration
+            waitTime = (parseFloat(clip.duration) || 3) * 1000;
+          }
+          
+          // Add buffer time
+          waitTime = Math.max(waitTime, 1000);
+          
+          // Check periodically if we should stop
+          const checkInterval = setInterval(() => {
+            if (!this.isPlaying) {
+              clearInterval(checkInterval);
+              window.speechSynthesis.cancel();
+              sfxPlayers.forEach(audio => audio.pause());
+              resolve();
+            }
+          }, 100);
+          
+          // Wait for clip to finish
+          setTimeout(() => {
+            clearInterval(checkInterval);
+            
+            if (!ttsFinished) {
+              window.speechSynthesis.cancel();
+            }
+            
+            resolve();
+          }, waitTime);
+        });
+      }
+      
+      async exportRecording() {
+        if (this.clips.length === 0) {
+          alert('Belum ada klip untuk diexport.');
+          return;
+        }
+        
+        if (this.isExporting) {
+          return;
+        }
+        
+        this.isExporting = true;
+        this.previewBtn.disabled = true;
+        this.stopBtn.disabled = true;
+        this.exportBtn.disabled = true;
+        this.exportProgress.style.display = 'block';
+        this.progressText.textContent = 'Mempersiapkan ekspor...';
+        this.progressFill.style.width = '0%';
+        
+        try {
+          // Initialize audio context
+          const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          
+          // Create stream from canvas
+          const stream = this.canvas.captureStream(30); // 30 FPS
+          
+          // Create audio destination
+          const dest = audioCtx.createMediaStreamDestination();
+          const masterGain = audioCtx.createGain();
+          masterGain.gain.value = parseFloat(this.ttsVolume.value) || 1;
+          masterGain.connect(dest);
+          
+          // Combine streams
+          const combinedStream = new MediaStream();
+          stream.getVideoTracks().forEach(t => combinedStream.addTrack(t));
+          dest.stream.getAudioTracks().forEach(t => combinedStream.addTrack(t));
+          
+          // Create media recorder
+          const recorder = new MediaRecorder(combinedStream, {
+            mimeType: 'video/webm;codecs=vp9',
+            audioBitsPerSecond: 128000,
+            videoBitsPerSecond: 2500000
+          });
+          
+          const chunks = [];
+          recorder.ondataavailable = (e) => {
+            chunks.push(e.data);
+            const percent = Math.round((chunks.reduce((a, c) => a + c.size, 0) / 1024 / 1024) * 5); // Rough estimate
+            this.progressFill.style.width = `${Math.min(100, percent)}%`;
+          };
+          
+          recorder.start(100); // Collect data every 100ms
+          
+          // Process each clip
+          for (let i = 0; i < this.clips.length; i++) {
+            if (!this.isExporting) break;
+            
+            const clip = this.clips[i];
+            this.progressText.textContent = `Memproses klip ${i + 1}/${this.clips.length}...`;
+            this.currentClipIndex = i;
+            this.updateTimeline();
+            
+            // Show image
+            await this.showImage(clip.imgUrl);
+            
+            // Prepare SFX
+            const sfxBuffers = await Promise.all(
+              (clip.sfx || []).map(async sfxIdx => {
+                const sfx = this.sfxFiles[sfxIdx];
+                if (!sfx) return null;
+                
+                try {
+                  const arrayBuffer = await fetch(sfx.url).then(r => r.arrayBuffer());
+                  return {
+                    buffer: await audioCtx.decodeAudioData(arrayBuffer),
+                    volume: parseFloat(this.sfxVolume.value) || 0.7
+                  };
+                } catch (e) {
+                  console.warn('Failed to decode SFX:', e);
+                  return null;
+                }
+              }).filter(Boolean)
+            );
+            
+            // Schedule SFX to play at start
+            const now = audioCtx.currentTime;
+            sfxBuffers.forEach(sfx => {
+              const source = audioCtx.createBufferSource();
+              source.buffer = sfx.buffer;
+              
+              const gainNode = audioCtx.createGain();
+              gainNode.gain.value = sfx.volume;
+              
+              source.connect(gainNode);
+              gainNode.connect(dest);
+              source.start(now);
+            });
+            
+            // Speak TTS (won't be captured in recording)
+            if (clip.text && clip.text.trim() !== '') {
+              const utter = new SpeechSynthesisUtterance(clip.text);
+              utter.lang = this.langSelect.value;
+              utter.rate = parseFloat(this.rate.value) || 1;
+              
+              const vName = this.voiceSelect.value;
+              const voices = window.speechSynthesis.getVoices();
+              const found = voices.find(v => v.name === vName);
+              if (found) utter.voice = found;
+              
+              window.speechSynthesis.speak(utter);
+            }
+            
+            // Determine duration
+            let durationMs;
+            
+            if (clip.auto) {
+              // Estimate from text (words per second)
+              const wordCount = clip.text.split(/\s+/).filter(Boolean).length;
+              durationMs = Math.max(1000, (wordCount / 2.5) * 1000);
+            } else {
+              durationMs = (parseFloat(clip.duration) || 3) * 1000;
+            }
+            
+            // Also consider SFX duration
+            const maxSfxDuration = sfxBuffers.length > 0 
+              ? Math.max(...sfxBuffers.map(s => s.buffer.duration * 1000))
+              : 0;
+            
+            durationMs = Math.max(durationMs, maxSfxDuration + 500);
+            
+            // Wait for this clip to finish
+            await new Promise(r => setTimeout(r, durationMs));
+            
+            // Cancel any ongoing TTS
+            window.speechSynthesis.cancel();
+          }
+          
+          // Stop recording
+          recorder.stop();
+          
+          // Wait for final data
+          await new Promise(r => {
+            recorder.onstop = r;
+          });
+          
+          // Create blob and download
+          const blob = new Blob(chunks, { type: 'video/webm' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `slideshow-${new Date().toISOString().slice(0,10)}.webm`;
+          a.click();
+          
+          // Clean up
+          setTimeout(() => {
+            URL.revokeObjectURL(url);
+          }, 100);
+          
+          this.progressText.textContent = 'Export selesai!';
+        } catch (error) {
+          console.error('Export error:', error);
+          this.progressText.textContent = 'Error saat export: ' + error.message;
+        } finally {
+          audioCtx?.close();
+          this.isExporting = false;
+          this.previewBtn.disabled = false;
+          this.exportBtn.disabled = false;
+          this.stopBtn.disabled = true;
+          
+          // Hide progress after delay
+          setTimeout(() => {
+            this.exportProgress.style.display = 'none';
+          }, 3000);
+        }
+      }
+      
+      // Helper methods
+      readFileAsDataURL(file) {
+        return new Promise((resolve, reject) => {
+          const fr = new FileReader();
+          fr.onload = () => resolve(fr.result);
+          fr.onerror = reject;
+          fr.readAsDataURL(file);
+        });
+      }
+      
+      fileToBlobUrl(dataUrl) {
+        // Convert dataURL to blob URL for better performance
+        const arr = dataUrl.split(',');
+        const mime = arr[0].match(/:(.*?);/)[1];
+        const bstr = atob(arr[1]);
+        let n = bstr.length;
+        const u8 = new Uint8Array(n);
+        while (n--) {
+          u8[n] = bstr.charCodeAt(n);
+        }
+        const blob = new Blob([u8], { type: mime });
+        return URL.createObjectURL(blob);
+      }
+      
+      playAudioUrl(url) {
+        const audio = new Audio(url);
+        audio.volume = parseFloat(this.sfxVolume.value) || 0.7;
+        audio.play().catch(e => console.warn('Audio play failed:', e));
+      }
+    }
+    
+    // Initialize app when DOM is loaded
+    document.addEventListener('DOMContentLoaded', () => {
+      const app = new SlideshowApp();
+    });
+  </script>
+</body>
+</html>
